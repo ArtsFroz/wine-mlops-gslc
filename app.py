@@ -1,123 +1,111 @@
 import streamlit as st
 import pandas as pd
+import numpy as np
 import joblib
 import json
-import os
-from typing import Tuple, Dict, List
+from pathlib import Path
 
-# --- Konfigurasi Halaman & Path ---
-st.set_page_config(
-    page_title="Prediktor Kualitas Anggur",
-    page_icon="🍷",
-    layout="wide"
-)
+# --- KONFIGURASI HALAMAN ---
+st.set_page_config(page_title="Wine Quality Classifier", layout="centered", initial_sidebar_state="auto")
+st.title("🍷 Wine Quality Classifier")
+st.markdown("Prediksi **good (1)** vs **not_good (0)** untuk Wine Quality (red).")
 
-# Tentukan path ke artefak model
-ARTIFACTS_DIR = 'artifacts'
-MODEL_PATH = os.path.join(ARTIFACTS_DIR, 'wine_pipeline.pkl')
-META_PATH = os.path.join(ARTIFACTS_DIR, 'model_meta.json')
+# --- MEMUAT ARTEFAK MODEL (SESUAI KODE ASLI) ---
+WORKDIR = Path(".")
+MODEL_PATH = WORKDIR / "model.pkl"
+META_PATH = WORKDIR / "model_meta.json"
 
-# --- Fungsi untuk Memuat Model ---
 @st.cache_resource
-def load_artifacts() -> Tuple[joblib.numpy_pickle.NumpyArrayWrapper, Dict]:
-    """
-    Memuat pipeline model dan metadata dari file.
-    Menggunakan cache Streamlit agar tidak perlu memuat ulang setiap kali ada interaksi.
-    """
-    if not os.path.exists(MODEL_PATH) or not os.path.exists(META_PATH):
-        st.error("File model atau metadata tidak ditemukan. Jalankan `create_pipeline.py` terlebih dahulu.")
+def load_artifacts():
+    """Memuat model dan metadata, di-cache agar efisien."""
+    try:
+        pipe = joblib.load(MODEL_PATH)
+        with open(META_PATH) as f:
+            meta = json.load(f)
+        return pipe, meta
+    except FileNotFoundError:
+        st.error(f"Error: Pastikan file 'model.pkl' dan 'model_meta.json' ada di direktori yang sama.")
         st.stop()
-        
-    pipeline = joblib.load(MODEL_PATH)
-    with open(META_PATH, 'r') as f:
-        meta = json.load(f)
-    return pipeline, meta
 
-# Memuat artefak
-pipeline, meta = load_artifacts()
-feature_cols: List[str] = meta.get("feature_cols", [])
+pipe, meta = load_artifacts()
+cols = meta.get("feature_cols", [])
 
-# --- UI Sidebar untuk Input Pengguna ---
-st.sidebar.header("Masukkan Karakteristik Anggur:")
-st.sidebar.markdown("Gunakan slider di bawah ini untuk memasukkan nilai fitur anggur yang ingin Anda prediksi.")
-
-input_values = {}
-# Nilai default bisa diambil dari rata-rata atau median dataset
-defaults = {
-    "fixed acidity": (4.6, 15.9, 8.3),
-    "volatile acidity": (0.12, 1.58, 0.52),
-    "citric acid": (0.0, 1.0, 0.27),
-    "residual sugar": (0.9, 15.5, 2.5),
-    "chlorides": (0.012, 0.611, 0.087),
-    "free sulfur dioxide": (1.0, 72.0, 15.0),
-    "total sulfur dioxide": (6.0, 289.0, 46.0),
-    "density": (0.99, 1.004, 0.997),
-    "pH": (2.74, 4.01, 3.31),
-    "sulphates": (0.33, 2.0, 0.65),
-    "alcohol": (8.4, 14.9, 10.4)
-}
-
-for col in feature_cols:
-    min_val, max_val, default_val = defaults.get(col, (0.0, 100.0, 50.0))
-    input_values[col] = st.sidebar.slider(
-        label=col.replace('_', ' ').title(),
-        min_value=min_val,
-        max_value=max_val,
-        value=default_val,
-        step=0.01 if max_val < 2 else 0.1
-    )
-
-# --- Halaman Utama untuk Menampilkan Hasil ---
-st.title("🍷 Prediktor Kualitas Anggur Merah")
-st.markdown(
-    """
-    Selamat datang di aplikasi prediksi kualitas anggur! Aplikasi ini menggunakan model *Random Forest*
-    untuk mengklasifikasikan anggur merah sebagai kualitas **Baik (1)** atau **Buruk (0)**.
-    """
-)
-st.markdown("---")
-
-# Tombol untuk memicu prediksi
-predict_button = st.sidebar.button("Prediksi Kualitas", use_container_width=True, type="primary")
-
-if predict_button:
-    # 1. Ubah input menjadi DataFrame
-    X_new = pd.DataFrame([input_values], columns=feature_cols)
-
-    # 2. Lakukan prediksi
-    pred_class_raw = pipeline.predict(X_new)[0]
-    pred_proba = pipeline.predict_proba(X_new)[0]
-
-    # 3. Tentukan label dan probabilitas
-    pred_label = "Kualitas Baik" if pred_class_raw == 1 else "Kualitas Buruk"
-    confidence_score = pred_proba[1] if pred_class_raw == 1 else pred_proba[0]
+# --- BAGIAN INPUT PENGGUNA (SESUAI KODE ASLI) ---
+st.subheader("📝 Masukkan Nilai Fitur Anggur")
+with st.form("input_form"):
+    c = st.columns(2)
+    vals = {}
+    defaults = {
+        "fixed acidity": 8.3, "volatile acidity": 0.5, "citric acid": 0.3,
+        "residual sugar": 2.5, "chlorides": 0.08, "free sulfur dioxide": 15.0,
+        "total sulfur dioxide": 46.0, "density": 0.9970, "pH": 3.3,
+        "sulphates": 0.65, "alcohol": 10.2
+    }
+    for i, col in enumerate(cols):
+        with c[i % 2]:
+            vals[col] = st.number_input(
+                label=col.replace("_", " ").title(),
+                value=float(defaults.get(col, 0.0)),
+                key=col
+            )
     
-    # 4. Tampilkan hasil dengan UI yang lebih baik
-    st.header("Hasil Prediksi:")
+    submitted = st.form_submit_button("Analisis & Prediksi Kualitas")
+
+
+# --- BAGIAN OUTPUT YANG TELAH DIPERBARUI SECARA TOTAL ---
+if submitted:
+    # 1. Lakukan prediksi (logika sama)
+    X = pd.DataFrame([vals], columns=cols)
+    pred_raw = int(pipe.predict(X)[0])
     
+    # Dapatkan probabilitas (dengan error handling)
+    try:
+        proba = pipe.predict_proba(X)[0]
+        prob_good = proba[1]  # Probabilitas untuk kelas 'baik' (1)
+    except Exception:
+        prob_good = None
+
+    # 2. Tampilkan hasil dengan UI yang lebih baik
+    st.markdown("---")
+    st.subheader("📈 Hasil Analisis & Prediksi")
+
+    pred_label = "Kualitas Baik" if pred_raw == 1 else "Kualitas Buruk"
+    
+    # Menghitung skor kepercayaan berdasarkan kelas yang diprediksi
+    if prob_good is not None:
+        confidence_score = prob_good if pred_raw == 1 else (1 - prob_good)
+    else:
+        confidence_score = None
+
+    # Gunakan kolom untuk layout yang lebih rapi
     col1, col2 = st.columns(2)
-    
+
     with col1:
+        # Gunakan alert box untuk hasil yang menonjol
         if pred_label == "Kualitas Baik":
-            st.success(f"**{pred_label}** 👍")
+            st.success(f"**Prediksi: {pred_label}** 👍", icon="✅")
         else:
-            st.warning(f"**{pred_label}** 👎")
-            
+            st.warning(f"**Prediksi: {pred_label}** 👎", icon="⚠️")
+        
         st.write(f"Model memprediksi bahwa anggur dengan karakteristik ini memiliki **{pred_label.lower()}**.")
-    
+
     with col2:
-        st.metric(label="Tingkat Kepercayaan Model", value=f"{confidence_score:.2%}")
-        st.progress(confidence_score, text=f"{confidence_score:.2%}")
+        # Gunakan metric untuk skor kepercayaan
+        if confidence_score is not None:
+            st.metric(label="Tingkat Kepercayaan Model", value=f"{confidence_score:.2%}")
+            st.progress(confidence_score)
+        else:
+            # Tampilan jika probabilitas tidak tersedia
+            st.info("Probabilitas tidak tersedia untuk model ini.", icon="ℹ️")
 
-    with st.expander("Lihat Detail Input dan Probabilitas"):
-        st.write("Input yang Anda masukkan:")
-        st.dataframe(X_new)
-        st.write("Probabilitas mentah dari model:")
-        st.write({
-            "Probabilitas Kualitas Buruk (0)": f"{pred_proba[0]:.2%}",
-            "Probabilitas Kualitas Baik (1)": f"{pred_proba[1]:.2%}"
-        })
-else:
-    st.info("Silakan atur nilai di sidebar dan klik tombol 'Prediksi Kualitas' untuk melihat hasilnya.")
+    # Gunakan expander untuk menyembunyikan detail dan menjaga tampilan tetap bersih
+    with st.expander("Lihat Rincian Prediksi"):
+        st.write("**Nilai Input Anda:**")
+        st.dataframe(X)
+        if prob_good is not None:
+            st.write("**Probabilitas Mentah:**")
+            st.write(f"- Probabilitas Kualitas Baik (1): **{prob_good:.4f}**")
+            st.write(f"- Probabilitas Kualitas Buruk (0): **{1 - prob_good:.4f}**")
+        st.write(f"**Kelas Prediksi Mentah:** `{pred_raw}`")
 
-st.sidebar.markdown("---")
+st.markdown("---")
