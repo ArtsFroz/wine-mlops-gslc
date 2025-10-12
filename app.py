@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -7,7 +6,7 @@ from pathlib import Path
 
 st.set_page_config(page_title="Wine Quality Classifier", layout="centered")
 st.title("🍷 Wine Quality Classifier")
-st.markdown("Prediksi **good (1)** vs **not_good (0)** untuk Wine Quality (red).")
+st.markdown("Prediksi **Kualitas Wine Bagus** atau **Tidak Bagus**.")
 
 WORKDIR = Path(".")
 MODEL_PATH = WORKDIR / "model.pkl"
@@ -40,21 +39,17 @@ with st.form("f"):
         "alcohol": 10.2
     }
     for i, col in enumerate(cols):
-        with c[i%2]:
+        with c[i % 2]:
             vals[col] = st.number_input(col, value=float(defaults.get(col, 0.0)))
     s = st.form_submit_button("Predict")
 
 if s:
     X = pd.DataFrame([vals], columns=cols)
     pred = int(pipe.predict(X)[0])
-    proba = None
-    try:
-        proba = float(pipe.predict_proba(X)[0][1])
-    except Exception:
-        pass
     st.markdown("---")
-    st.write("**Predicted class:**", pred)
-    if proba is not None:
-        st.write("**Prob(good=1):**", round(proba, 4))
+    if pred == 1:
+        st.success("✅ Kualitas Wine Bagus")
+    else:
+        st.error("❌ Kualitas Wine Tidak Bagus")
 
-st.caption("Jalankan: streamlit run app.py")
+st.caption("Jalankan dengan: streamlit run app.py")
